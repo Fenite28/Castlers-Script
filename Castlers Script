@@ -1,0 +1,297 @@
+-- Settings
+local HoldClick = true
+local Hotkey = "t" -- Key to toggle triggerbot
+local HotkeyToggle = true -- Toggle mode
+local TriggerbotEnabled = false
+
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+local TweenService = game:GetService("TweenService")
+local LocalPlayer = Players.LocalPlayer
+local Camera = workspace.CurrentCamera
+
+local CurrentlyPressed = false
+
+-- Hitbox settings
+local HeadHitboxSize = Vector3.new(3,4,3)
+local BodyHitboxSize = Vector3.new(3,4,3)
+
+------------------------------------------------
+-- NOTIFICATION FUNCTION
+------------------------------------------------
+local function notify(text)
+    local ScreenGui = LocalPlayer:WaitForChild("PlayerGui"):FindFirstChild("HitboxNotifier")
+    if not ScreenGui then
+        ScreenGui = Instance.new("ScreenGui", LocalPlayer.PlayerGui)
+        ScreenGui.Name = "HitboxNotifier"
+        ScreenGui.ResetOnSpawn = false
+    end
+
+    local label = Instance.new("TextLabel")
+    label.Parent = ScreenGui
+    label.Size = UDim2.new(0, 320, 0, 40)
+    label.Position = UDim2.new(0.5, -160, 0.05, 0)
+    label.BackgroundTransparency = 0.2
+    label.BackgroundColor3 = Color3.fromRGB(0,0,0)
+    label.TextColor3 = Color3.fromRGB(255,255,255)
+    label.Text = text
+    label.Font = Enum.Font.GothamBold
+    label.TextSize = 20
+    label.AnchorPoint = Vector2.new(0.5, 0)
+
+    TweenService:Create(label, TweenInfo.new(0.4), {TextTransparency = 0}):Play()
+    task.delay(2, function()
+        TweenService:Create(label, TweenInfo.new(0.5), {TextTransparency = 1}):Play()
+        task.wait(0.5)
+        label:Destroy()
+    end)
+end
+
+-- Show injection notification
+notify("Castlers Script Was Injected ✅")
+
+------------------------------------------------
+-- TRIGGERBOT (fixed raycast)
+------------------------------------------------
+local function isTeammate(model)
+    local plr = Players:GetPlayerFromCharacter(model)
+    return plr and plr.Team == LocalPlayer.Team
+end
+
+RunService.RenderStepped:Connect(function()
+    if not TriggerbotEnabled then return end
+
+    local origin = Camera.CFrame.Position
+    local direction = Camera.CFrame.LookVector * 500
+
+    local params = RaycastParams.new()
+    params.FilterType = Enum.RaycastFilterType.Blacklist
+    params.FilterDescendantsInstances = {LocalPlayer.Character}
+    params.IgnoreWater = true
+
+    local result = workspace:Raycast(origin, direction, params)
+
+    if result and result.Instance and result.Instance.Parent:FindFirstChild("Humanoid") and not isTeammate(result.Instance.Parent) then
+        if HoldClick then
+            if not CurrentlyPressed then
+                CurrentlyPressed = true
+                mouse1press()
+            end
+        else
+            mouse1click()
+        end
+    else
+        if HoldClick and CurrentlyPressed then
+            CurrentlyPressed = false
+            mouse1release()
+        end
+    end
+end)
+
+-- Hotkey for triggerbot
+UserInputService.InputBegan:Connect(function(input, gpe)
+    if gpe then return end
+    if input.KeyCode == Enum.KeyCode[Hotkey:upper()] then
+        if HotkeyToggle then
+            TriggerbotEnabled = not TriggerbotEnabled
+            notify("Triggerbot: " .. (TriggerbotEnabled and "ON" or "OFF"))
+        else
+            TriggerbotEnabled = true
+            notify("Triggerbot: ON")
+        end
+    end
+end)
+
+UserInputService.InputEnded:Connect(function(input)
+    if input.KeyCode == Enum.KeyCode[Hotkey:upper()] and not HotkeyToggle then
+        TriggerbotEnabled = false
+        notify("Triggerbot: OFF")
+    end
+end)
+
+------------------------------------------------
+-- HITBOX EXPANDER
+------------------------------------------------
+local function applyHitbox(v)
+    if v.Name == LocalPlayer.Name then return end
+    if v.Character then
+        if v.Character:FindFirstChild("RightUpperLeg") then
+            v.Character.RightUpperLeg.CanCollide = false
+            v.Character.RightUpperLeg.Transparency = 1
+            v.Character.RightUpperLeg.Size = Vector3.new(1,1,1)
+        end
+        if v.Character:FindFirstChild("LeftUpperLeg") then
+            v.Character.LeftUpperLeg.CanCollide = false
+            v.Character.LeftUpperLeg.Transparency = 1
+            v.Character.LeftUpperLeg.Size = Vector3.new(1,1,1)
+        end
+        if v.Character:FindFirstChild("HeadHB") then
+            v.Character.HeadHB.CanCollide = false
+            v.Character.HeadHB.Transparency = 1
+            v.Character.HeadHB.Size = HeadHitboxSize
+        end
+        if v.Character:FindFirstChild("HumanoidRootPart") then
+            v.Character.HumanoidRootPart.CanCollide = false
+            v.Character.HumanoidRootPart.Transparency = 1
+            v.Character.HumanoidRootPart.Size = BodyHitboxSize
+        end
+    end
+end
+
+-- Loop refresh
+task.spawn(function()
+    while task.wait(1) do
+        for _,v in pairs(Players:GetPlayers()) do
+            applyHitbox(v)
+        end
+    end
+end)
+
+------------------------------------------------
+-- LUXURY GUI MENU
+------------------------------------------------
+local ScreenGui = Instance.new("ScreenGui", LocalPlayer:WaitForChild("PlayerGui"))
+ScreenGui.ResetOnSpawn = false
+
+local Frame = Instance.new("Frame", ScreenGui)
+Frame.Size = UDim2.new(0, 340, 0, 220)
+Frame.Position = UDim2.new(0.35, 0, 0.3, 0)
+Frame.BackgroundColor3 = Color3.fromRGB(20,20,20)
+Frame.BackgroundTransparency = 0.05
+Frame.Visible = false
+Frame.Name = "HitboxMenu"
+
+local FrameCorner = Instance.new("UICorner", Frame)
+FrameCorner.CornerRadius = UDim.new(0, 12)
+
+local Shadow = Instance.new("ImageLabel", Frame)
+Shadow.ZIndex = -1
+Shadow.BackgroundTransparency = 1
+Shadow.Size = UDim2.new(1, 30, 1, 30)
+Shadow.Position = UDim2.new(0, -15, 0, -15)
+Shadow.Image = "rbxassetid://1316045217"
+Shadow.ImageColor3 = Color3.new(0,0,0)
+Shadow.ImageTransparency = 0.5
+Shadow.ScaleType = Enum.ScaleType.Slice
+Shadow.SliceCenter = Rect.new(10,10,118,118)
+
+local Title = Instance.new("TextLabel", Frame)
+Title.Size = UDim2.new(1, 0, 0, 35)
+Title.Text = "CASTLERS SCRIPT MADE BY FENITE"
+Title.BackgroundTransparency = 1
+Title.TextColor3 = Color3.fromRGB(255,255,255)
+Title.Font = Enum.Font.GothamBold
+Title.TextScaled = true
+
+local UIGradient = Instance.new("UIGradient", Title)
+UIGradient.Color = ColorSequence.new{
+    ColorSequenceKeypoint.new(0, Color3.fromRGB(0,170,255)),
+    ColorSequenceKeypoint.new(1, Color3.fromRGB(170,0,255))
+}
+UIGradient.Rotation = 90
+
+-- Dragging
+local dragging, dragStart, startPos
+Frame.InputBegan:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 then
+        dragging = true
+        dragStart = input.Position
+        startPos = Frame.Position
+        input.Changed:Connect(function()
+            if input.UserInputState == Enum.UserInputState.End then
+                dragging = false
+            end
+        end)
+    end
+end)
+UserInputService.InputChanged:Connect(function(input)
+    if dragging and input.UserInputType == Enum.UserInputType.MouseMovement then
+        local delta = input.Position - dragStart
+        Frame.Position = UDim2.new(
+            startPos.X.Scale,
+            startPos.X.Offset + delta.X,
+            startPos.Y.Scale,
+            startPos.Y.Offset + delta.Y
+        )
+    end
+end)
+
+-- Slider function
+local function makeSlider(name, posY, startValue, callback)
+    local label = Instance.new("TextLabel", Frame)
+    label.Size = UDim2.new(1, -20, 0, 20)
+    label.Position = UDim2.new(0, 10, 0, posY)
+    label.BackgroundTransparency = 1
+    label.TextColor3 = Color3.fromRGB(200,200,200)
+    label.Font = Enum.Font.GothamBold
+    label.TextSize = 16
+    label.TextXAlignment = Enum.TextXAlignment.Left
+    label.Text = name .. ": " .. startValue
+
+    local sliderFrame = Instance.new("Frame", Frame)
+    sliderFrame.Size = UDim2.new(0, 260, 0, 12)
+    sliderFrame.Position = UDim2.new(0, 40, 0, posY + 25)
+    sliderFrame.BackgroundColor3 = Color3.fromRGB(40,40,40)
+    sliderFrame.BorderSizePixel = 0
+
+    local sliderCorner = Instance.new("UICorner", sliderFrame)
+    sliderCorner.CornerRadius = UDim.new(0, 6)
+
+    local fill = Instance.new("Frame", sliderFrame)
+    fill.Size = UDim2.new(startValue/10, 0, 1, 0)
+    fill.BackgroundColor3 = Color3.fromRGB(0,170,255)
+    fill.BorderSizePixel = 0
+
+    local fillCorner = Instance.new("UICorner", fill)
+    fillCorner.CornerRadius = UDim.new(0, 6)
+
+    local UIGrad = Instance.new("UIGradient", fill)
+    UIGrad.Color = ColorSequence.new{
+        ColorSequenceKeypoint.new(0, Color3.fromRGB(0,170,255)),
+        ColorSequenceKeypoint.new(1, Color3.fromRGB(170,0,255))
+    }
+
+    local draggingSlider = false
+    sliderFrame.InputBegan:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1 then
+            draggingSlider = true
+            local move
+            move = UserInputService.InputChanged:Connect(function(inp)
+                if inp.UserInputType == Enum.UserInputType.MouseMovement and draggingSlider then
+                    local rel = math.clamp((inp.Position.X - sliderFrame.AbsolutePosition.X) / sliderFrame.AbsoluteSize.X, 0, 1)
+                    fill.Size = UDim2.new(rel,0,1,0)
+                    local value = math.max(1, math.floor(rel * 10))
+                    label.Text = name .. ": " .. value
+                    callback(value)
+                end
+            end)
+            input.Changed:Connect(function()
+                if input.UserInputState == Enum.UserInputState.End then
+                    draggingSlider = false
+                    move:Disconnect()
+                end
+            end)
+        end
+    end)
+end
+
+-- Head slider
+makeSlider("Head Size", 60, HeadHitboxSize.X, function(val)
+    HeadHitboxSize = Vector3.new(val,val,val)
+    notify("Head size set to " .. val)
+end)
+
+-- Body slider
+makeSlider("Body Size", 130, BodyHitboxSize.X, function(val)
+    BodyHitboxSize = Vector3.new(val,val,val)
+    notify("Body size set to " .. val)
+end)
+
+-- Toggle menu with P
+UserInputService.InputBegan:Connect(function(input, gpe)
+    if not gpe and input.KeyCode == Enum.KeyCode.P then
+        Frame.Visible = not Frame.Visible
+        notify(Frame.Visible and "Menu Opened" or "Menu Closed")
+    end
+end)
